@@ -1,0 +1,45 @@
+import { defineBenchTask } from "../../../framework/defineTask.js";
+
+export default defineBenchTask(
+  { name: "nested_iframes_2" },
+  async ({ debugUrl, sessionUrl, stagehand, page, logger }) => {
+    try {
+      await page.goto("https://stagehand-eval-sites.vercel.app/sites/nested-iframes-2/");
+
+      await stagehand.act("click the button called 'click me (inner 2)'");
+
+      const messageText = await page.evaluate(() => {
+        const outer = (
+          document.querySelector('iframe[src="iframe2.html"]') as HTMLIFrameElement | null
+        )?.contentDocument;
+        const inner = (
+          outer?.querySelector('iframe[src="inner2.html"]') as HTMLIFrameElement | null
+        )?.contentDocument;
+
+        const msg = inner?.querySelector("#msg");
+        if (!msg) {
+          throw new Error("could not resolve #msg in the nested iframes");
+        }
+        return msg.textContent ?? "";
+      });
+
+      const passed: boolean =
+        messageText.toLowerCase().trim() === "clicked the button in the second inner iframe";
+
+      return {
+        _success: passed,
+        logs: logger.getLogs(),
+        debugUrl,
+        sessionUrl,
+      };
+    } catch (error) {
+      return {
+        _success: false,
+        logs: logger.getLogs(),
+        debugUrl,
+        sessionUrl,
+        error,
+      };
+    }
+  },
+);
